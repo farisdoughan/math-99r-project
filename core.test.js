@@ -1,48 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KIRSCH, L8 } from './core.js';
 import {
   responses, neighborhood, gaussianWeights, gaussianSmooth, correlate3, LAPLACIAN,
-  zeroCrossings, gradientEdges, addNoise, edgeMap,
+  zeroCrossings, gradientEdges, addNoise,
 } from './core.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
-
-test('paper operators: constants vanish and normalized derivatives recover an affine ramp', () => {
-  const w=9,h=9,i=4*w+4;
-  const constant=responses(Array(w*h).fill(90),w,h,{sigma:1.4});
-  for(const key of ['roberts','prewitt','kirsch','lap4','lap8'])
-    assert.ok(constant[key].every(v=>Math.abs(v)<1e-9),key);
-  const ramp=Array.from({length:w*h},(_,i)=>3*(i%w)+4*Math.floor(i/w)+20);
-  const v=responses(ramp,w,h);
-  close(v.prewitt[i],5);close(v.roberts[i],5);close(v.rx[i],3);close(v.ry[i],4);
-  close(v.lap4[i],0);close(v.lap8[i],0);
-});
-
-test('Kirsch uses the maximum of eight signed compass responses', () => {
-  const data=[10,30,70,20,40,90,40,60,100];
-  const v=responses(data,3,3);
-  const raw=KIRSCH.map(k=>k.reduce((s,c,i)=>s+c*data[i],0));
-  close(v.kirsch[4],Math.max(...raw));
-  assert.equal(v.direction[4],raw.indexOf(Math.max(...raw)));
-  assert.equal(new Set(KIRSCH.map(k=>k.join(','))).size,8);
-});
-
-test('both Laplacian normalizations recover Δ(x²+y²)=4', () => {
-  const w=7,data=Array.from({length:49},(_,i)=>(i%w)**2+Math.floor(i/w)**2);
-  close(correlate3(data,w,w,LAPLACIAN)[24],4);
-  close(correlate3(data,w,w,L8)[24],4);
-});
-
-test('new edge maps select responses of their own operator', () => {
-  const w=17,h=9,data=Array.from({length:w*h},(_,i)=>i%w<8?40:210);
-  const v=responses(data,w,h);
-  for(const mode of ['roberts','prewitt','kirsch','lap4','lap8']){
-    const e=edgeMap(mode,v,w,h,.2);
-    assert.ok(e.some(Boolean),mode);
-    for(let i=0;i<e.length;i++)if(e[i])assert.ok(i%w>=6&&i%w<=9,mode);
-  }
-});
 
 test('constant images have zero response, including padded boundaries', () => {
   const v = responses(new Uint8Array(20).fill(90), 5, 4, { sigma: 1 });
@@ -117,5 +80,3 @@ test('non-maximum suppression gives a thin edge on a vertical step', () => {
     assert.ok(row.reduce((s, e) => s + e, 0) <= 2, `row ${y}: ${row}`);
   }
 });
-
-

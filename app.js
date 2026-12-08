@@ -1,7 +1,7 @@
-import { PX,PY,L8,R1,R2,KIRSCH,robertsNeighborhood } from './core.js';
+import { PX,PY,L8,R1,R2,KIRSCH,robertsNeighborhood } from './core.js?v=operators-1';
 import {
   SX, SY, CENTRAL, LAPLACIAN, neighborhood, responses, edgeMap, gaussianWeights,
-} from './core.js';
+} from './core.js?v=operators-1';
 
 const $ = (id) => document.getElementById(id);
 const input = $('input');

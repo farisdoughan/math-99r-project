@@ -1,34 +1,42 @@
-# Math 99R Project · Edge Lab
+# Visualizing Edges in Images
 
-An interactive, browser-only demonstration of discrete edge detection. Upload an image and watch a kernel scan every pixel from top left to bottom right. The current neighborhood, kernel coefficients, products, signed sums, and gradient magnitude are shown together.
+Faris Doughan · Mathematics 99r, Harvard University · Fall 2026
 
-## Run locally
+Interactive companion to the paper. The page starts with a complete response, an eight-image gallery, and controls for the operator, resolution, noise, smoothing, and edge threshold. Uploads and image processing stay in the browser. No dependencies, external fonts, analytics, or remote image requests.
 
-With Node.js installed:
+## Run and test
 
-```sh
-npm start
-```
+Run `npm start`, then open http://127.0.0.1:4173. Run `npm test` for the numerical tests. Static hosting, including GitHub Pages, also works.
 
-Open http://127.0.0.1:4173. No dependency installation is needed. A static web server also works; the app can be hosted on GitHub Pages. ES modules require HTTP rather than opening index.html with a file URL.
+## Examples
 
-## Controls
+Eight locally drawn examples: a curved boundary, shapes and corners, oblique edges, concentric rings, texture and shadow, printed text, a step and ramp, and a drawn window facade. These are synthetic images, not photographs. The curved boundary is a new comparison example, not a reproduction of the paper's original figure (that asset has not been supplied).
 
-- Upload a PNG, JPEG, WebP, or another browser-supported image, or use the built-in example.
-- Choose an operator: Sobel magnitude, signed Sobel X / Y, central difference X, Laplacian of Gaussian (LoG), Difference of Gaussians (DoG), or Gaussian smoothing alone.
-- Show either the filter response or a binary edge map. Gradient methods keep local maxima of the magnitude along the gradient direction; LoG and DoG mark zero crossings, keeping the neighbor with the smaller absolute response.
-- Adjust the Gaussian smoothing scale σ (0 turns smoothing off for the gradient methods), the DoG scale ratio k, the amount of added Gaussian noise, and the edge threshold (a percentage of the largest response).
-- Play/pause, step forward/back, restart, scrub, click a source pixel, or reveal the complete result.
-- Adjust scan speed and working image width. Images are resized for legible classroom demonstrations. Choose 48, 96, 192, 384, 768, or 1,024 pixels in width (192 by default). Very tall images are scaled proportionally to at most 1,024 rows. Grayscale and response images are cached so playback does not recompute every pixel on each frame.
+## Operators and conventions
 
-## Mathematical conventions
+All masks use the paper's weighted-sum convention without flipping, unit pixel spacing, and nearest-value replicate padding. Intensities are 0–255, with grayscale rounded from 0.2126R + 0.7152G + 0.0722B; transparent pixels are composited over white. Noise is seeded Gaussian noise, clipped to the display range; the slider also reports its standard deviation on the [0,1] scale.
 
-Grayscale intensities are rounded from `0.2126R + 0.7152G + 0.0722B`; alpha is composited over white. Unit pixel spacing is used. Sobel masks include the factor 1/8 (H_x = s_y d_x = 1/(8h)[-1 0 1; -2 0 2; -1 0 1]); the central difference includes its factor of 1/2; the discrete Laplacian is [0 1 0; 1 -4 1; 0 1 0]. Gaussian smoothing uses normalized weights sampled on [-⌈3σ⌉, ⌈3σ⌉], applied separably. DoG is f_kσ − f_σ. Noise is seeded, so the same settings always give the same image. Coordinates are zero-based, x rightward, y downward. Nearest-value replicate padding keeps the output dimensions equal to the input. Kernels are applied without flipping (cross-correlation).
+- Roberts: R₁ = [1,0;0,−1], R₂ = [0,1;−1,0]. Magnitude is √(r₁²+r₂²)/√2. Its response belongs at the center of the 2×2 cell anchored at the selected pixel. For nonmaximum suppression, Cartesian components are (r₂−r₁)/2 and (−r₁−r₂)/2.
+- Prewitt: the paper's horizontal and vertical masks normalized by 1/6.
+- Sobel: the paper's horizontal and vertical masks normalized by 1/8. Signed X and Y responses are also available.
+- Central difference X: [−1,0,1]/2.
+- Kirsch: maximum signed response over eight compass masks with three coefficients 5, five coefficients −3, and center 0. The pixel calculation shows the winning mask.
+- Four-neighbor Laplacian: [0,1,0;1,−4,1;0,1,0], applied to the noisy image without smoothing.
+- Eight-neighbor Laplacian: [1,1,1;1,−8,1;1,1,1]/3, also without smoothing.
+- LoG: four-neighbor Laplacian after Gaussian smoothing. This is a discrete approximation, rather than direct sampling of the continuous LoG kernel.
+- DoG: f_(kσ) − f_σ. The displayed numerical response is the raw difference. The continuous normalization used in the paper is 1/((k−1)σ²).
+- Gaussian smoothing alone is also available.
 
-Magnitude display is scaled by the image's maximum magnitude. Signed displays use negative blue, neutral white, and positive orange. Display scaling does not affect reported numerical responses. The selected pixel is included in the revealed scan; the initial state displays the first calculation. The edge maps use a single threshold and no hysteresis, so this is not a complete Canny detector.
+The Gaussian is sampled on [−⌈3σ⌉,⌈3σ⌉], normalized, and applied separably. Gradient and Kirsch methods allow σ=0. LoG, DoG, and Gaussian-only use a minimum σ of 0.5 pixels; the effective value is displayed. The smoothing control is disabled for the two unsmoothed Laplacians.
 
-## Privacy and tests
+Magnitude images are scaled to their own maximum. Signed responses use blue for negative, ivory for zero, and orange for positive, scaled by their own maximum absolute value. Gaussian-only displays intensities directly. Display rescaling does not alter numerical values in the pixel inspector.
 
-Image processing happens locally in the browser. No uploads, external APIs, analytics, or external fonts are used. Run `npm test` for numerical operator tests.
+## Edge maps
 
-Faris Doughan · Math 99R: Mathematics of Visualization
+Roberts, Prewitt, and Sobel retain local magnitude maxima along their gradient direction, quantized to four axes, above a relative threshold. Signed Sobel components, central difference, and Kirsch use magnitude thresholding without suppression. Laplacian, LoG, and DoG maps compare opposite-sign horizontal and vertical neighbors; pairs whose difference exceeds threshold × max|response| mark the endpoint with the smaller absolute response. Exact-zero samples are not separately traced. There is no double-threshold hysteresis, so this is not a complete Canny implementation.
+
+Play, step, reset, or scrub to inspect the scan. Clicking the input selects a pixel and reveals the response up to that position. Resolution changes resample the source to the selected width, with height capped at 1,024 pixels.
+
+## Sources
+
+Mask definitions follow the supplied paper and its references: Szeliski, *Computer Vision: Algorithms and Applications*, second edition (2022); Marr and Hildreth, *Theory of Edge Detection* (1980); and Girod's [Stanford EE368 edge detection lecture](https://web.stanford.edu/class/ee368/Handouts/Lectures/2019_Winter/11-EdgeDetection.pdf). Implementation choices, padding, finite Gaussian support, display scaling, and edge selection rules are documented above.

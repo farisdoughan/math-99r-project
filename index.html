@@ -3,30 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Edge detection · Math 99R</title>
+<title>Visualizing Edges in Images — Faris Doughan</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a class="brand" href="./">Edge detection</a><span>Math 99R</span></header>
+<header><a class="brand" href="./">Faris Doughan</a><span>Harvard University · Mathematics 99r</span></header>
 <main>
-<section class="intro"><h1>Edge detection</h1></section>
-<section class="upload-area" aria-label="Choose an image">
-  <label class="upload">Select image<input id="upload" type="file" accept="image/*"></label>
-  <button id="sample" class="text-button">or try an example</button>
-  <p id="fileStatus" role="status"></p>
+<section class="intro"><p class="eyebrow">Mathematics of Visualization / Fall 2026</p><h1>Visualizing edges<br>in images<span class="period">.</span></h1><p class="dek">An interactive companion to the paper. Compare discrete derivatives, inspect their responses, and see how smoothing changes what we identify as an edge.</p></section>
+<section class="image-library" aria-labelledby="libraryTitle">
+  <div class="library-heading"><h2 id="libraryTitle">01 <span>Choose an image</span></h2><label class="upload">Upload your own<input id="upload" type="file" accept="image/*"></label></div>
+  <div id="examples" class="examples"></div>
+  <div class="image-note"><p id="exampleNote"></p><p id="fileStatus" role="status"></p></div>
 </section>
 
 <div id="editor" hidden>
+  <h2 class="chapter">02 <span>Compare the responses</span></h2>
   <section class="toolbar" aria-label="Method">
     <label>Operator
       <select id="operator">
         <optgroup label="Gradient">
-          <option value="magnitude">Sobel magnitude</option>
+          <option value="roberts">Roberts cross</option><option value="prewitt">Prewitt</option><option value="magnitude" selected>Sobel</option><option value="kirsch">Kirsch compass</option>
           <option value="x">Sobel X</option>
           <option value="y">Sobel Y</option>
           <option value="central">Central difference X</option>
         </optgroup>
-        <optgroup label="Second order">
+        <optgroup label="Second order"><option value="lap4">Laplacian · four neighbors</option><option value="lap8">Laplacian · eight neighbors</option>
           <option value="log">Laplacian of Gaussian (LoG)</option>
           <option value="dog">Difference of Gaussians (DoG)</option>
         </optgroup>
@@ -52,9 +53,9 @@
 
   <section class="sliders" aria-label="Parameters">
     <label>Smoothing σ <output id="sigmaValue"></output>
-      <input id="sigma" type="range" min="0" max="4" step="0.25" value="1"></label>
+      <input id="sigma" type="range" min="0" max="4" step="0.1" value="1.4"></label>
     <label id="kLabel">Scale ratio k <output id="kValue"></output>
-      <input id="kfactor" type="range" min="1.1" max="2.5" step="0.1" value="1.6"></label>
+      <input id="kfactor" type="range" min="1.01" max="2.5" step="0.01" value="1.6"></label>
     <label>Added noise <output id="noiseValue"></output>
       <input id="noise" type="range" min="0" max="60" step="1" value="0"></label>
     <label id="thresholdLabel">Edge threshold <output id="thresholdValue"></output>
@@ -64,7 +65,7 @@
 
   <div class="workspace">
     <section class="image-panel">
-      <div class="section-heading"><h2>Original (with noise)</h2><span id="dimensions"></span></div>
+      <div class="section-heading"><h2>Input intensity</h2><span id="dimensions"></span></div>
       <div class="canvas-wrap"><canvas id="input" aria-label="Grayscale image. Click a pixel to inspect its neighborhood."></canvas></div>
     </section>
     <section class="image-panel">
@@ -73,6 +74,7 @@
     </section>
   </div>
 
+  <p class="response-key">Magnitudes: black → white. Signed responses: negative blue · zero ivory · positive orange. Each response is scaled to its own maximum.</p>
   <section class="playback" aria-label="Scan playback">
     <div class="buttons">
       <button id="play" class="primary">Play</button>
@@ -92,12 +94,15 @@
   </section>
 
   <details class="calculation" open>
-    <summary>Pixel calculation</summary>
+    <summary>Inspect a pixel</summary><p>Click the input image to select a pixel. The highlighted neighborhood is multiplied by the mask below. Values use the 0–255 intensity scale and unit pixel spacing.</p>
     <div id="calculations"></div>
     <div id="result" aria-live="polite"></div>
   </details>
 </div>
+<section class="notes"><h2>Reading the response</h2><div><p>First-derivative operators measure local intensity changes. Roberts, Prewitt, and Sobel combine two directional responses into a magnitude. Kirsch selects the largest response among eight compass masks.</p><p>The Laplacian, LoG, and DoG have signed responses. Their edge maps retain significant sign changes between neighboring pixels. The threshold is relative to each response’s maximum absolute value.</p><p>Gaussian smoothing averages nearby intensities before differentiation. The two unsmoothed Laplacian options make it possible to compare the effect directly. This demonstration uses a single threshold, without Canny’s hysteresis.</p></div></section>
+<footer><span>Faris Doughan · Mathematics 99r</span><a href="https://github.com/farisdoughan/math-99r-project">Source &amp; numerical conventions ↗</a></footer>
 </main>
 <script type="module" src="app.js"></script>
 </body>
 </html>
+

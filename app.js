@@ -1,3 +1,4 @@
+import { PX,PY,L8,R1,R2,KIRSCH,robertsNeighborhood } from './core.js';
 import {
   SX, SY, CENTRAL, LAPLACIAN, neighborhood, responses, edgeMap, gaussianWeights,
 } from './core.js';
@@ -10,12 +11,23 @@ const oc = output.getContext('2d');
 
 // Integer kernels for display, with the scale factor applied after the sum.
 const KERNELS = {
+  px: {name:'Pₓ',ints:PX.map(v=>v*6),scale:1/6,label:'1/6'},
+  py: {name:'Pᵧ',ints:PY.map(v=>v*6),scale:1/6,label:'1/6'},
+  r1: {name:'R₁',ints:R1,scale:1,label:''},
+  r2: {name:'R₂',ints:R2,scale:1,label:''},
+  lap4: {name:'L₄',ints:LAPLACIAN,scale:1,label:''},
+  lap8: {name:'L₈',ints:L8.map(v=>v*3),scale:1/3,label:'1/3'},
   x: { name: 'Sₓ', ints: SX.map((v) => v * 8), scale: 1 / 8, label: '1/8' },
   y: { name: 'Sᵧ', ints: SY.map((v) => v * 8), scale: 1 / 8, label: '1/8' },
   central: { name: 'dₓ', ints: CENTRAL.map((v) => v * 2), scale: 1 / 2, label: '1/2' },
   log: { name: 'L', ints: LAPLACIAN, scale: 1, label: '' },
 };
 const MODE_INFO = {
+  roberts:'Two diagonal differences on a 2 × 2 cell; magnitude √(r₁² + r₂²)/√2, located at the cell center. Edge map: nonmaximum suppression of the corresponding Cartesian gradient.',
+  prewitt:'Central differences with uniform averaging across three rows or columns. Edge map: nonmaximum suppression and a magnitude threshold.',
+  kirsch:'Maximum signed response over eight compass masks. Edge map: a threshold on that maximum; no nonmaximum suppression.',
+  lap4:'Four-neighbor Laplacian of the noisy image, without Gaussian smoothing. Edge map: significant zero crossings.',
+  lap8:'Eight-neighbor Laplacian, including diagonal pixels, normalized by 1/3. No Gaussian smoothing. Edge map: significant zero crossings.', 
   magnitude: 'Sobel on f_σ, M = √(gₓ² + gᵧ²). Edge map: local maxima along the gradient above the threshold.',
   x: 'Signed horizontal Sobel response of f_σ.',
   y: 'Signed vertical Sobel response of f_σ.',
@@ -51,6 +63,7 @@ function updateLabels() {
   $('sigmaValue').textContent = sig === 0 ? 'off' : sig.toFixed(2);
   $('kValue').textContent = s.k.toFixed(2);
   $('noiseValue').textContent = String(s.noise);
+  $('sigma').disabled = ['lap4','lap8'].includes(s.mode);
   $('thresholdValue').textContent = `${Math.round(s.threshold * 100)}%`;
   $('kLabel').hidden = s.mode !== 'dog';
   $('thresholdLabel').hidden = s.view !== 'edges' || s.mode === 'smooth';
@@ -95,7 +108,7 @@ function cacheResult(s) {
       if (s.mode === 'smooth') {
         const g = Math.round(a[i]);
         px.data.set([g, g, g, 255], 4 * i);
-      } else if (s.mode === 'magnitude') {
+      } else if (['magnitude','prewitt','roberts','kirsch'].includes(s.mode)) {
         const g = Math.round((255 * a[i]) / max);
         px.data.set([g, g, g, 255], 4 * i);
       } else {
@@ -157,9 +170,10 @@ function prepare() {
 function matrix(data, intensity = false) {
   const box = document.createElement('div');
   box.className = 'matrix';
+  if (data.length === 4) box.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
   data.forEach((v, i) => {
     const cell = document.createElement('div');
-    cell.className = 'cell' + (i === 4 ? ' center' : '');
+    cell.className = 'cell' + (i === (data.length===4?0:4) ? ' center' : '');
     cell.textContent = fmt(v);
     if (intensity) {
       const g = Math.round(Math.max(0, Math.min(255, v)));
@@ -216,6 +230,10 @@ function calculationPanel(s, x, y) {
   if (s.mode === 'magnitude' || s.mode === 'y') box.append(kernelRow(KERNELS.y, p, fTitle));
   if (s.mode === 'central') box.append(kernelRow(KERNELS.central, p, fTitle));
   if (s.mode === 'log') box.append(kernelRow(KERNELS.log, p, fTitle));
+  if (s.mode === 'prewitt') {box.append(kernelRow(KERNELS.px,p,fTitle),kernelRow(KERNELS.py,p,fTitle));}
+  if (s.mode === 'roberts') {const q=robertsNeighborhood(values.smooth,w,h,x,y);box.append(kernelRow(KERNELS.r1,q,fTitle),kernelRow(KERNELS.r2,q,fTitle));}
+  if (['lap4','lap8'].includes(s.mode)) box.append(kernelRow(KERNELS[s.mode],neighborhood(values.base,w,h,x,y),'Noisy image f'));
+  if (s.mode === 'kirsch') {const d=values.direction[at];box.append(kernelRow({name:`Winning compass mask (${d+1}/8)`,ints:KIRSCH[d],scale:1,label:''},p,fTitle));}
   if (s.mode === 'smooth') {
     const m = (gaussianWeights(sig).length - 1) / 2;
     box.append(valueRow([group('Pixels f (3×3 of the window)', neighborhood(values.base, w, h, x, y), true),
@@ -231,8 +249,10 @@ function resultText(s) {
   const v = values;
   let text;
   if (s.mode === 'magnitude') text = `M = √((${fmt(v.x[at])})² + (${fmt(v.y[at])})²) = ${fmt(v.magnitude[at])}`;
+  else if (s.mode === 'prewitt') text = `M = √((${fmt(v.px[at])})² + (${fmt(v.py[at])})²) = ${fmt(v.prewitt[at])}`;
+  else if (s.mode === 'roberts') text = `√(r₁² + r₂²)/√2 = ${fmt(v.roberts[at])}`;
   else if (s.mode === 'smooth') text = `f_σ = ${fmt(v.smooth[at])}`;
-  else text = `${{ x: 'gₓ', y: 'gᵧ', central: 'dₓ', log: 'r_L', dog: 'r_D' }[s.mode]} = ${fmt(v[s.mode][at])}`;
+  else text = `${{ x: 'gₓ', y: 'gᵧ', central: 'dₓ', log: 'r_L', dog: 'r_D', lap4:'L₄',lap8:'L₈',kirsch:'max K' }[s.mode]} = ${fmt(v[s.mode][at])}`;
   if (s.view === 'edges' && s.mode !== 'smooth' && edges) text += edges[at] ? '   →  edge pixel' : '   →  not an edge';
   return text;
 }
@@ -250,7 +270,8 @@ function render() {
   const stroke = Math.max(1, Math.max(w, h) / 400);
   ic.strokeStyle = oc.strokeStyle = '#ffb547';
   ic.lineWidth = oc.lineWidth = stroke;
-  ic.strokeRect((x - 1) * scale, (y - 1) * scale, 3 * scale, 3 * scale);
+  const r=s.mode==='roberts';
+  ic.strokeRect((x-(r?0:1))*scale,(y-(r?0:1))*scale,(r?2:3)*scale,(r?2:3)*scale);
   oc.strokeRect(x * scale, y * scale, Math.max(1, scale), Math.max(1, scale));
   $('position').textContent = `x = ${x}, y = ${y}`;
   $('progressLabel').textContent = `${at + 1} / ${w * h}`;
@@ -292,6 +313,7 @@ $('finish').onclick = () => { pause(); at = w * h - 1; render(); };
 $('scrub').oninput = () => { pause(); at = Number($('scrub').value); render(); };
 $('resolution').onchange = () => { if (source) prepare(); };
 $('sample').onclick = example;
+
 
 // Settings that only change the display.
 for (const id of ['view', 'threshold']) $(id).oninput = () => { updateLabels(); render(); };
@@ -339,3 +361,4 @@ $('upload').onchange = async (e) => {
 
 updateLabels();
 requestAnimationFrame(frame);
+

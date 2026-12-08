@@ -9,6 +9,15 @@ export const CENTRAL = [0, 0, 0, -0.5, 0, 0.5, 0, 0, 0];
 // Discrete Laplacian L = 1/h^2 [0 1 0; 1 -4 1; 0 1 0] (slide 12).
 export const LAPLACIAN = [0, 1, 0, 1, -4, 1, 0, 1, 0];
 
+export const PX = [-1,0,1,-1,0,1,-1,0,1].map(v=>v/6);
+export const PY = [-1,-1,-1,0,0,0,1,1,1].map(v=>v/6);
+export const L8 = [1,1,1,1,-8,1,1,1,1].map(v=>v/3);
+export const R1 = [1,0,0,-1], R2 = [0,1,-1,0];
+const ring = [0,1,2,5,8,7,6,3];
+export const KIRSCH = ring.map((_,d)=>{const k=Array(9).fill(-3);k[4]=0;for(let j=0;j<3;j++)k[ring[(d+j)%8]]=5;return k;});
+export function robertsNeighborhood(data,w,h,x,y) {
+  return [data[y*w+x],data[y*w+Math.min(x+1,w-1)],data[Math.min(y+1,h-1)*w+x],data[Math.min(y+1,h-1)*w+Math.min(x+1,w-1)]];
+}
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** 3×3 neighborhood of (x, y), row by row, with replicate padding. */
@@ -113,7 +122,23 @@ export function responses(data, w, h, { sigma = 0, k = 1.6, noise = 0, seed = 1 
   const smoothK = gaussianSmooth(base, w, h, sigma > 0 ? k * sigma : 0);
   const log = correlate3(smooth, w, h, LAPLACIAN);
   const dog = smoothK.map((v, i) => v - smooth[i]);
-  return { base, smooth, smoothK, x, y, magnitude, central, log, dog };
+  const px=correlate3(smooth,w,h,PX), py=correlate3(smooth,w,h,PY);
+  const prewitt=px.map((v,i)=>Math.hypot(v,py[i]));
+  const rx=new Float64Array(w*h), ry=new Float64Array(w*h);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const q=robertsNeighborhood(smooth,w,h,i,j), a=dot(q,R1), b=dot(q,R2);
+    // Cartesian derivatives at the center of the 2×2 cell.
+    rx[j*w+i]=(b-a)/2; ry[j*w+i]=(-a-b)/2;
+  }
+  const roberts=rx.map((v,i)=>Math.hypot(v,ry[i]));
+  const kirsch=new Float64Array(w*h), direction=new Uint8Array(w*h);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const q=neighborhood(smooth,w,h,i,j);let best=-Infinity;
+    KIRSCH.forEach((k,d)=>{const r=dot(q,k);if(r>best){best=r;direction[j*w+i]=d;}});
+    kirsch[j*w+i]=best;
+  }
+  const lap4=correlate3(base,w,h,LAPLACIAN), lap8=correlate3(base,w,h,L8);
+  return { base, smooth, smoothK, x, y, magnitude, central, log, dog, px,py,prewitt,rx,ry,roberts,kirsch,direction,lap4,lap8 };
 }
 
 const maxAbs = (a) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -173,8 +198,12 @@ export function zeroCrossings(r, w, h, threshold) {
 
 /** Edge map for the chosen operator. */
 export function edgeMap(mode, v, w, h, threshold) {
-  if (mode === 'log' || mode === 'dog') return zeroCrossings(v[mode], w, h, threshold);
+  if (['log','dog','lap4','lap8'].includes(mode)) return zeroCrossings(v[mode], w, h, threshold);
   if (mode === 'central' || mode === 'x' || mode === 'y') return magnitudeEdges(v[mode], threshold);
+  if (mode === 'kirsch') return magnitudeEdges(v.kirsch, threshold);
+  if (mode === 'prewitt') return gradientEdges(v.px,v.py,v.prewitt,w,h,threshold);
+  if (mode === 'roberts') return gradientEdges(v.rx,v.ry,v.roberts,w,h,threshold);
   if (mode === 'smooth') return new Uint8Array(w * h);
   return gradientEdges(v.x, v.y, v.magnitude, w, h, threshold);
 }
+

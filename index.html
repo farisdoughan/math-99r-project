@@ -21,12 +21,17 @@
     <label>Operator
       <select id="operator">
         <optgroup label="Gradient">
-          <option value="magnitude">Sobel magnitude</option>
+          <option value="roberts">Roberts cross</option>
+          <option value="prewitt">Prewitt magnitude</option>
+          <option value="magnitude" selected>Sobel magnitude</option>
+          <option value="kirsch">Kirsch compass</option>
           <option value="x">Sobel X</option>
           <option value="y">Sobel Y</option>
           <option value="central">Central difference X</option>
         </optgroup>
         <optgroup label="Second order">
+          <option value="lap4">Laplacian (four neighbors)</option>
+          <option value="lap8">Laplacian (eight neighbors)</option>
           <option value="log">Laplacian of Gaussian (LoG)</option>
           <option value="dog">Difference of Gaussians (DoG)</option>
         </optgroup>
@@ -101,3 +106,4 @@
 <script type="module" src="app.js"></script>
 </body>
 </html>
+
